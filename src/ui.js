@@ -4,6 +4,9 @@ const app = document.getElementById('app');
 const isPopup = document.body.classList.contains('popup');
 
 const state = {
+  termsAccepted: false,
+  termsChecked: false,
+  updateInfo: null,
   loading: true,
   authError: null,
   user: null,
@@ -28,7 +31,8 @@ const client = new D2LClient();
 
 async function loadSavedState() {
   try {
-    const res = await chrome.storage.local.get(['archiverOptions', 'archiveJob']);
+    const res = await chrome.storage.local.get(['termsAccepted', 'archiverOptions', 'archiveJob']);
+    state.termsAccepted = Boolean(res?.termsAccepted);
     if (res?.archiverOptions) {
       state.options = { ...state.options, ...res.archiverOptions };
     }
@@ -110,6 +114,48 @@ async function connectAndLoadCourses() {
   }
 }
 
+function isNewerVersion(latest, current) {
+  const a = String(latest || '').replace(/^v/i, '').split('.').map(Number);
+  const b = String(current || '').replace(/^v/i, '').split('.').map(Number);
+  const len = Math.max(a.length, b.length);
+  for (let i = 0; i < len; i++) {
+    const av = a[i] || 0;
+    const bv = b[i] || 0;
+    if (av > bv) return true;
+    if (av < bv) return false;
+  }
+  return false;
+}
+
+async function checkForUpdates() {
+  const REPO_API = 'https://api.github.com/repos/ishansandhux/d2l-archiver/releases/latest';
+  const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+  try {
+    const current = chrome.runtime.getManifest().version;
+    const cached = (await chrome.storage.local.get('updateCheck'))?.updateCheck;
+    let latestVersion = cached?.latestVersion;
+    let releaseUrl = cached?.releaseUrl;
+
+    if (!cached || Date.now() - (cached.checkedAt || 0) > TWELVE_HOURS) {
+      const resp = await fetch(REPO_API, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!resp.ok) return;
+      const data = await resp.json();
+      latestVersion = String(data.tag_name || '').replace(/^v/i, '');
+      releaseUrl = data.html_url || 'https://github.com/ishansandhux/d2l-archiver/releases/latest';
+      await chrome.storage.local.set({
+        updateCheck: { checkedAt: Date.now(), latestVersion, releaseUrl },
+      });
+    }
+
+    if (latestVersion && isNewerVersion(latestVersion, current)) {
+      state.updateInfo = { version: latestVersion, url: releaseUrl };
+      render();
+    }
+  } catch {
+    // Ignore network or API errors
+  }
+}
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -184,6 +230,49 @@ function render() {
     </header>
   `;
 
+  const updateBannerHtml = state.updateInfo ? `
+    <div class="update-banner">
+      <span>Update <strong>v${escapeHtml(state.updateInfo.version)}</strong> available</span>
+      <button id="updateDownloadBtn" type="button">Download</button>
+    </div>
+  ` : '';
+
+  if (!state.termsAccepted) {
+    app.innerHTML = `
+      ${headerHtml}
+      <div class="content">
+        <div class="card terms-box">
+          <h2>Before You Continue</h2>
+          <div class="terms-body">
+            This extension was made for personal archival use only. By using this extension, you agree not to share course materials and not to upload work that is not your own to generative AI.
+          </div>
+          <label class="terms-check">
+            <input type="checkbox" id="termsCheckbox" ${state.termsChecked ? 'checked' : ''} />
+            <span>I have read and agree to these terms.</span>
+          </label>
+          <button id="agreeBtn" class="btn-primary" ${state.termsChecked ? '' : 'disabled'}>Agree &amp; Continue</button>
+        </div>
+      </div>
+    `;
+    bindHeaderEvents();
+    const agreeBtn = document.getElementById('agreeBtn');
+    document.getElementById('termsCheckbox')?.addEventListener('change', (e) => {
+      state.termsChecked = e.target.checked;
+      if (agreeBtn) agreeBtn.disabled = !state.termsChecked;
+    });
+    agreeBtn?.addEventListener('click', async () => {
+      if (!state.termsChecked) return;
+      state.termsAccepted = true;
+      try {
+        await chrome.storage.local.set({ termsAccepted: true });
+      } catch {
+        // Ignore storage errors
+      }
+      await connectAndLoadCourses();
+    });
+    return;
+  }
+
   if (state.loading) {
     app.innerHTML = `
       ${headerHtml}
@@ -226,6 +315,7 @@ function render() {
   app.innerHTML = `
     ${headerHtml}
     <div class="content">
+      ${updateBannerHtml}
       <div class="card">
         <div class="row-between" style="margin-bottom:8px">
           <strong>Courses (${selectedCount}/${state.courses.length} selected)</strong>
@@ -383,9 +473,19 @@ function bindHeaderEvents() {
     chrome.runtime.sendMessage({ type: 'OPEN_ARCHIVER_TAB' });
     window.close();
   });
+  document.getElementById('updateDownloadBtn')?.addEventListener('click', () => {
+    if (state.updateInfo?.url) {
+      chrome.tabs.create({ url: state.updateInfo.url });
+    }
+  });
 }
 
 (async () => {
   await loadSavedState();
-  await connectAndLoadCourses();
+  checkForUpdates();
+  if (state.termsAccepted) {
+    await connectAndLoadCourses();
+  } else {
+    render();
+  }
 })();

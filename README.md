@@ -1,8 +1,14 @@
 # D2L Course & Assignment Archiver (Unofficial)
 
+[![GitHub Downloads](https://img.shields.io/github/downloads/ishansandhux/d2l-archiver/total?style=flat-square&color=18453b)](https://github.com/ishansandhux/d2l-archiver/releases)
+[![Latest Release](https://img.shields.io/github/v/release/ishansandhux/d2l-archiver?style=flat-square&color=18453b)](https://github.com/ishansandhux/d2l-archiver/releases/latest)
+
 An open-source, browser-only extension for **Chrome** and **Firefox** that lets you archive your D2L Brightspace (`d2l.msu.edu`) courses, assignment instructions, your submissions, instructor feedback, course content files, announcements, and linked Google Docs/Slides/Sheets/Drive PDFs into a single offline `.zip` with a searchable `index.html`.
 
 > **Disclaimer:** This is an unofficial, student-made open-source project and is **not affiliated with or endorsed by Michigan State University**. It runs 100% locally in your browser using your own active session—no servers, no analytics, and no credentials are stored or transmitted. Please only archive your own coursework for personal use.
+
+> [!NOTE]
+> **AI Disclaimer:** This project was created with **Google Antigravity** using the **Gemini Hydrogen** model.
 
 ## Features
 

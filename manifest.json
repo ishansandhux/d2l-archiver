@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "MSU D2L Course & Assignment Archiver",
+  "version": "1.0.0",
+  "description": "Archive your MSU D2L Brightspace courses, assignment instructions, submissions, feedback, and course content as an offline ZIP.",
+  "permissions": [
+    "downloads",
+    "storage",
+    "tabs",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://d2l.msu.edu/*",
+    "https://docs.google.com/*",
+    "https://drive.google.com/*",
+    "https://*.googleusercontent.com/*",
+    "https://api.figma.com/*",
+    "https://*.figma.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "MSU D2L Archiver",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://d2l.msu.edu/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
